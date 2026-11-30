@@ -28,11 +28,18 @@
           }
           if (a.style !== "basic") d.dataset.style = a.style;
           if (a.tone !== "cream") d.dataset.tone = a.tone;
+          var ty = JSON.parse(localStorage.getItem("editext.type.v1") || "null");
+          if (ty) {
+            if (ty.font && ty.font !== "sans") d.dataset.font = ty.font;
+            if (ty.size && ty.size !== "m") d.dataset.size = ty.size;
+            if (ty.width && ty.width !== "full") d.dataset.width = ty.width;
+          }
         } catch (e) {}
       })();
     </script>
   </head>
   <body>
+    <a class="skip-link" href="#editor">Skip to editor</a>
     <!-- Soft ambient washes that give the glass surfaces something to blur -->
     <div class="ambient" aria-hidden="true">
       <div class="ambient-blob ambient-a"></div>
@@ -88,10 +95,19 @@
           <button type="button" class="tool" id="copy-btn" title="Copy all text" aria-label="Copy all text">
             <span class="ic" data-icon="copy"></span>
           </button>
-          <button type="button" class="tool" id="clear-btn" title="Clear editor" aria-label="Clear the editor">
+          <button type="button" class="tool desktop-only" id="clear-btn" title="Clear editor" aria-label="Clear the editor">
             <span class="ic" data-icon="trash"></span>
           </button>
-          <button type="button" class="tool" id="theme-btn" title="Switch to dark mode" aria-label="Switch to dark mode">
+          <button type="button" class="tool mobile-only" id="oneliner-toggle" title="One-Liner" aria-label="Show One-Liner converter" aria-pressed="false">
+            <span class="ic" data-icon="oneliner"></span>
+          </button>
+
+          <span class="toolbar-sep desktop-only" role="presentation"></span>
+
+          <button type="button" class="tool" id="palette-btn" title="Search &amp; commands (⌘K)" aria-label="Search documents and commands" aria-keyshortcuts="Control+K Meta+K">
+            <span class="ic" data-icon="search"></span>
+          </button>
+          <button type="button" class="tool desktop-only" id="theme-btn" title="Switch to dark mode" aria-label="Switch to dark mode">
             <span class="ic" data-icon="moon"></span>
           </button>
           <button type="button" class="tool" id="aspect-btn" title="Aspect" aria-label="Choose aspect" aria-haspopup="true" aria-expanded="false">
@@ -100,6 +116,13 @@
         </nav>
 
         <div class="aspect-menu glass" id="aspect-menu" hidden>
+          <div class="aspect-group aspect-group-mode">
+            <span class="aspect-label">Mode</span>
+            <div class="segmented" id="mode-options">
+              <button type="button" class="seg" data-mode="light">Day</button>
+              <button type="button" class="seg" data-mode="dark">Night</button>
+            </div>
+          </div>
           <div class="aspect-group aspect-group-tones">
             <span class="aspect-label">Tone</span>
             <div class="aspect-options" id="tone-options">
@@ -119,6 +142,29 @@
               <button type="button" class="aspect-option" data-style-opt="paper">Paper</button>
               <button type="button" class="aspect-option" data-style-opt="console">Console</button>
             </div>
+          </div>
+          <div class="aspect-group">
+            <span class="aspect-label">Text</span>
+            <div class="segmented" id="font-options" aria-label="Font">
+              <button type="button" class="seg" data-font-opt="sans">Sans</button>
+              <button type="button" class="seg seg-serif" data-font-opt="serif">Serif</button>
+              <button type="button" class="seg seg-mono" data-font-opt="mono">Mono</button>
+            </div>
+            <div class="segmented" id="size-options" aria-label="Text size">
+              <button type="button" class="seg" data-size-opt="s" aria-label="Small text">A<sup>−</sup></button>
+              <button type="button" class="seg" data-size-opt="m" aria-label="Medium text">A</button>
+              <button type="button" class="seg" data-size-opt="l" aria-label="Large text">A<sup>+</sup></button>
+            </div>
+            <div class="segmented" id="width-options" aria-label="Line width">
+              <button type="button" class="seg" data-width-opt="narrow">Narrow</button>
+              <button type="button" class="seg" data-width-opt="medium">Medium</button>
+              <button type="button" class="seg" data-width-opt="full">Full</button>
+            </div>
+            <button type="button" class="focus-toggle" id="focus-toggle" aria-pressed="false">
+              <span class="ic ic-inline" data-icon="focus"></span>
+              <span>Focus mode</span>
+              <kbd class="kbd-hint">⌘⇧F</kbd>
+            </button>
           </div>
         </div>
       </header>
@@ -146,7 +192,15 @@
               <span class="ic" data-icon="plus"></span>
             </button>
           </div>
-          <ul class="doc-list" id="doc-list" role="listbox" aria-label="Documents"></ul>
+          <ul class="doc-list" id="doc-list" aria-label="Documents"></ul>
+          <div class="sidebar-foot">
+            <button type="button" class="col-action" id="export-btn" title="Download a backup of every document">
+              <span class="ic" data-icon="archive"></span><span>Export all</span>
+            </button>
+            <button type="button" class="col-action" id="import-btn" title="Restore documents from a backup file">
+              <span class="ic" data-icon="upload"></span><span>Import</span>
+            </button>
+          </div>
         </aside>
 
         <div class="main-area">
@@ -163,16 +217,11 @@
 
             <footer class="statusbar">
               <span class="status-file" id="file-name" hidden></span>
-              <span class="status-stats" id="stats">
-                <span id="stat-lines">0 lines</span>
-                <span class="dot-sep">·</span>
-                <span id="stat-words">0 words</span>
-                <span class="dot-sep">·</span>
-                <span id="stat-chars">0 characters</span>
-              </span>
-              <span class="status-save" id="save-status" role="status" aria-live="polite">
+              <span class="status-stats" id="stats"></span>
+              <span class="status-pos" id="stat-pos" aria-hidden="true"></span>
+              <button type="button" class="status-save" id="save-status" tabindex="-1">
                 <span class="save-dot" aria-hidden="true"></span><span id="save-text"></span>
-              </span>
+              </button>
             </footer>
 
             <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
@@ -195,18 +244,53 @@
             </button>
           </div>
 
-          <section class="ol-pane">
-            <label for="ol-input">Paste text</label>
-            <textarea id="ol-input" placeholder="Paste your multiline text here…" spellcheck="false"></textarea>
+          <section class="ol-pane ol-pane-input">
+            <div class="ol-label-row">
+              <label for="ol-input">Paste text</label>
+              <button type="button" class="ol-link" id="ol-pull" title="Use the editor's selection (or whole document)">
+                <span class="ic" data-icon="pull"></span>From editor
+              </button>
+            </div>
+            <div class="ol-field">
+              <textarea id="ol-input" placeholder="Paste multiline text, or pull it from the editor…" spellcheck="false"></textarea>
+              <button type="button" class="ol-clear" id="ol-clear" title="Clear input" aria-label="Clear input" hidden>
+                <span class="ic" data-icon="x"></span>
+              </button>
+            </div>
+            <div class="ol-options">
+              <label class="ol-opt">
+                <span>Join with</span>
+                <select id="ol-sep">
+                  <option value=" ">Space</option>
+                  <option value=", ">Comma</option>
+                  <option value="; ">Semicolon</option>
+                  <option value=" | ">Pipe</option>
+                  <option value="">Nothing</option>
+                </select>
+              </label>
+              <label class="ol-opt ol-check">
+                <input type="checkbox" id="ol-bullets" />
+                <span>Strip bullets</span>
+              </label>
+            </div>
           </section>
 
           <section class="ol-pane ol-pane-result">
-            <label for="ol-output">Result</label>
-            <textarea id="ol-output" readonly placeholder="One-liner…"></textarea>
-            <button type="button" class="btn btn-quiet" id="ol-copy">
-              <span class="ic ic-inline" data-icon="copy"></span>
-              Copy result
-            </button>
+            <div class="ol-label-row">
+              <label for="ol-output">Result</label>
+              <span class="ol-meta" id="ol-meta" aria-live="polite"></span>
+            </div>
+            <textarea id="ol-output" readonly placeholder="Your one-liner appears here."></textarea>
+            <div class="ol-actions">
+              <button type="button" class="btn btn-quiet" id="ol-copy">
+                <span class="ic ic-inline" data-icon="copy"></span>
+                <span class="ol-copy-label">Copy</span>
+              </button>
+              <button type="button" class="btn btn-quiet" id="ol-insert" title="Insert into the editor at the cursor (replaces the selection)">
+                <span class="ic ic-inline" data-icon="insert"></span>
+                Insert
+              </button>
+            </div>
           </section>
         </aside>
       </div>
@@ -214,7 +298,35 @@
 
     <div class="sidebar-scrim" id="sidebar-scrim" aria-hidden="true"></div>
 
-    <input type="file" id="file-input" accept=".txt,text/plain" hidden />
+    <input type="file" id="file-input" accept=".txt,text/plain" multiple hidden />
+    <input type="file" id="import-input" accept=".json,application/json" hidden />
+
+    <!-- Command palette -->
+    <div class="overlay overlay-palette" id="palette-overlay" hidden>
+      <section class="palette glass" role="dialog" aria-modal="true" aria-label="Search documents and commands">
+        <div class="palette-search">
+          <span class="ic" data-icon="search"></span>
+          <input
+            id="palette-input"
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-list"
+            aria-autocomplete="list"
+            placeholder="Search documents, or type a command…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <kbd class="kbd-hint">esc</kbd>
+        </div>
+        <ul class="palette-list" id="palette-list" role="listbox" aria-label="Results"></ul>
+        <div class="palette-foot" aria-hidden="true">
+          <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+          <span><kbd>↵</kbd> open</span>
+          <span><kbd>&gt;</kbd> commands only</span>
+        </div>
+      </section>
+    </div>
 
     <!-- Confirm dialog -->
     <div class="overlay overlay-confirm" id="confirm-overlay" hidden>
@@ -228,7 +340,10 @@
       </section>
     </div>
 
-    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="toast" role="status" aria-live="polite">
+      <span id="toast-text"></span>
+      <button type="button" id="toast-action" hidden></button>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

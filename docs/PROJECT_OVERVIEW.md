@@ -1,6 +1,6 @@
 # EdiText — Project Overview
 
-> A snapshot of what EdiText is, how it works, and where it stands (UX, UI, tech, code). Written as a reference for contributors and for planning improvements.
+> A snapshot of what EdiText is, how it works, and where it stands (UX, UI, tech, code). Sections 1–8 describe the app **before** the v2 improvement round; section 9 records how that round was chosen and what shipped.
 
 ## 1. What it is
 
@@ -116,3 +116,70 @@ npm run dev      # http://localhost:5173/EdiText/
 npm test
 npm run build    # tsc + vite build → dist/
 ```
+
+## 9. v2 improvement round
+
+### How the ideas were gathered
+
+Five independent brainstorm agents reviewed the codebase, each through a different lens:
+
+| Lens | Top ideas proposed |
+| --- | --- |
+| Writer UX | Focus mode, typography controls, reading time, search and rename, backup, undo delete |
+| Power user | Command palette, quick switcher, find/replace, One-Liner on editor text and options, transforms, rename |
+| Mobile and accessibility | Toolbar overflow, contrast, inert drawer, touch targets, focus rings and list semantics, mobile One-Liner, PWA |
+| Data safety | Silent save failures, cross-tab overwrites, flush gaps, corrupt-store wipe, undo delete, export/import, snapshots |
+| Visual delight | Shortcut sheet, empty states, One-Liner redesign, richer status bar, undo toast, hierarchy, doc list polish |
+
+### Evaluation
+
+The ideas were scored on user impact, how well they fit the "Simple text. Nothing else." philosophy (invisible until invoked), effort, and risk. Where several agents proposed the same idea, their versions were merged: for example, the shortcut sheet, document search and quick switcher became one command palette.
+
+**Deferred:**
+- PWA / service worker: cache invalidation on GitHub Pages is risky.
+- Typewriter scrolling and line dimming: a plain `<textarea>` can't do these well.
+- Find & replace (scroll-to-match in a textarea): medium risk.
+- Per-document storage keys and version history: large migrations.
+
+### What shipped
+
+1. **Command palette (⌘/Ctrl K, ⌘⇧P, `?`)**
+   - Searches documents by title and content, plus every command, with shortcut hints.
+   - The `>` prefix filters to commands only.
+   - Code: `src/palette.ts`, `src/fuzzy.ts`.
+2. **One-Liner 2.0**
+   - *From editor* (or ⌘⇧L with a selection) pulls in the selection or the whole document.
+   - *Insert* writes the result back into the editor, and undo still works.
+   - Options: join with space, comma, semicolon, pipe or nothing; strip bullets.
+   - A live "N lines → 1 · chars" readout and a clear button.
+   - `toOneLiner()` keeps its exact default behavior; all original tests pass.
+3. **Data-safety pack**
+   - `saveDocs()` now reports failures, which surface as "Not saved" with a one-click export.
+   - Autosave flushes on `pagehide` and `visibilitychange`, with a 4 s max-wait while typing continuously.
+   - A corrupt store is copied aside before anything overwrites it.
+   - The legacy draft is removed only after the migration has been written.
+   - A cross-tab `storage` listener keeps tabs from overwriting each other.
+   - *Export all* / *Import* of JSON backups, with a merge that never discards text.
+   - Multi-file open and drop, with a 2 MB guard.
+4. **Undo delete.** Deletion is instant and the toast offers an **Undo** action, replacing the blocking modal.
+5. **Rename and transforms.**
+   - Double-click or F2 renames a document inline; the name is also used as the `.txt` file name.
+   - Palette transforms: sort, dedupe, remove empty lines, trim trailing whitespace, UPPER/lower/Title case, join lines. They act on the selection or the whole document.
+6. **Smarter status bar.** Selection counts, reading time past 200 words, caret Ln/Col, and a pulse on save.
+7. **Typography and focus mode.**
+   - Sans/Serif/Mono, S/M/L size and Narrow/Medium/Full width, all applied before first paint.
+   - A day/night switch inside the aspect menu.
+   - ⌘⇧F focus mode hides the side columns and fades the chrome while you type.
+8. **Mobile and accessibility.**
+   - The toolbar fits at 390px.
+   - A One-Liner toggle on mobile.
+   - The closed drawer is `inert` and acts as a dialog when open, with Esc and focus restore.
+   - `--muted` contrast is ≥ 4.5:1 in every light tone.
+   - The doc list uses real buttons with `aria-current`, arrow keys and Delete.
+   - Visible focus rings, a skip link, reduced-motion and forced-colors handling, and platform-aware shortcut labels.
+
+### Verification
+
+- `npm test`: 47 unit checks covering conversion and its options, stats, transforms, fuzzy matching, and backup merge.
+- `npm run build`: type-check and production bundle.
+- A Playwright end-to-end pass of 43 checks covering every feature above, including simulated quota failure, a corrupt store, a two-tab sync, backup round-trip into a fresh browser, and mobile layout. It ran with zero console errors.
